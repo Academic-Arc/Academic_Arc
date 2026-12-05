@@ -172,33 +172,158 @@ function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [allPublicSubmissions, setAllPublicSubmissions] = useState([])
+  const [categoryCounts, setCategoryCounts] = useState(null)
   const [searchLoading, setSearchLoading] = useState(false)
 
   const specialCarouselRef = useRef(null)
   const automaticCarouselRef = useRef(null)
   const profileMenuRef = useRef(null)
   const categorySliderRef = useRef(null)
-  const progressBarRef = useRef(null)
+  const curveRafRef = useRef(null)
+  const scrollSettleTimerRef = useRef(null)
   const isDraggingRef = useRef(false)
   const dragStartXRef = useRef(0)
   const dragScrollLeftRef = useRef(0)
   const hasDraggedRef = useRef(false)
 
-  const updateProgressBar = useCallback(() => {
-    const slider = categorySliderRef.current
-    if (!slider || !progressBarRef.current) return
-    const maxScroll = slider.scrollWidth - slider.clientWidth
-    const progress = maxScroll > 0 ? slider.scrollLeft / maxScroll : 0
-    progressBarRef.current.style.transform = `scaleX(${Math.min(1, Math.max(0, progress))})`
+  const CATEGORY_COUNT = 6
+
+  const getLoopMetrics = useCallback((slider) => {
+    const cards = slider?.children
+    if (!cards || cards.length <= CATEGORY_COUNT) return null
+    const step = cards[1].offsetLeft - cards[0].offsetLeft
+    const setWidth = cards[CATEGORY_COUNT].offsetLeft - cards[0].offsetLeft
+    return { step, setWidth }
   }, [])
 
+  const updateCategoryCurve = useCallback(() => {
+    const slider = categorySliderRef.current
+    if (!slider) return
+
+    const cards = slider.querySelectorAll('.showcase-category-card')
+    if (!cards.length) return
+
+    if (window.innerWidth <= 768) {
+      cards.forEach((card) => {
+        card.style.setProperty('--card-ry', '0deg')
+        card.style.setProperty('--card-tz', '0px')
+      })
+      return
+    }
+
+    const rect = slider.getBoundingClientRect()
+    const sliderCenter = rect.left + rect.width / 2
+    const halfWidth = rect.width / 2 || 1
+    const maxAngle = window.innerWidth > 1024 ? 25 : 16
+    const maxAngleRad = maxAngle * (Math.PI / 180)
+    const arcRadius = halfWidth / maxAngleRad
+
+    cards.forEach((card) => {
+      const cardRect = card.getBoundingClientRect()
+      const cardCenter = cardRect.left + cardRect.width / 2
+      const normalized = Math.max(-1.15, Math.min(1.15, (cardCenter - sliderCenter) / halfWidth))
+      const angleDeg = -normalized * maxAngle
+      const rad = Math.abs(angleDeg) * (Math.PI / 180)
+      const translateZ = arcRadius * (1 - Math.cos(rad))
+
+      card.style.setProperty('--card-ry', `${angleDeg.toFixed(2)}deg`)
+      card.style.setProperty('--card-tz', `${translateZ.toFixed(2)}px`)
+    })
+  }, [])
+
+  const normalizeLoopPosition = useCallback(() => {
+    const slider = categorySliderRef.current
+    if (!slider) return
+    const metrics = getLoopMetrics(slider)
+    if (!metrics || metrics.setWidth <= 0) return
+
+    const { setWidth } = metrics
+    let delta = 0
+    if (slider.scrollLeft < setWidth * 0.45) {
+      delta = setWidth
+    } else if (slider.scrollLeft >= setWidth * 1.55) {
+      delta = -setWidth
+    }
+
+    if (delta !== 0) {
+      const prevBehavior = slider.style.scrollBehavior
+      const prevSnap = slider.style.scrollSnapType
+      slider.style.scrollBehavior = 'auto'
+      slider.style.scrollSnapType = 'none'
+      slider.scrollLeft += delta
+      if (isDraggingRef.current) {
+        dragScrollLeftRef.current += delta
+      }
+      updateCategoryCurve()
+      void slider.offsetWidth
+      if (!isDraggingRef.current) {
+        slider.style.scrollSnapType = prevSnap || 'x mandatory'
+        slider.style.scrollBehavior = prevBehavior || 'smooth'
+      }
+    }
+  }, [getLoopMetrics, updateCategoryCurve])
+
+  const handleCategoryScroll = useCallback(() => {
+    if (curveRafRef.current) {
+      cancelAnimationFrame(curveRafRef.current)
+    }
+    curveRafRef.current = requestAnimationFrame(() => {
+      updateCategoryCurve()
+      curveRafRef.current = null
+    })
+
+    if (scrollSettleTimerRef.current) {
+      clearTimeout(scrollSettleTimerRef.current)
+    }
+    scrollSettleTimerRef.current = setTimeout(() => {
+      if (!isDraggingRef.current) {
+        normalizeLoopPosition()
+      }
+    }, 120)
+  }, [normalizeLoopPosition, updateCategoryCurve])
+
+  const scheduleCurveUpdate = useCallback(() => {
+    if (curveRafRef.current) {
+      cancelAnimationFrame(curveRafRef.current)
+    }
+    curveRafRef.current = requestAnimationFrame(() => {
+      updateCategoryCurve()
+      curveRafRef.current = null
+    })
+  }, [updateCategoryCurve])
+
   const scrollCategorySlider = (direction) => {
-    if (!categorySliderRef.current) return
-    const container = categorySliderRef.current
-    const card = container.querySelector('.showcase-category-card')
-    const scrollAmount = card ? card.offsetWidth + 18 : 340
-    container.scrollBy({
-      left: direction * scrollAmount,
+    const slider = categorySliderRef.current
+    if (!slider) return
+    const metrics = getLoopMetrics(slider)
+    const gap = window.innerWidth <= 768 ? 14 : 16
+    const card = slider.querySelector('.showcase-category-card')
+    const step = metrics?.step || (card ? card.offsetWidth + gap : 360)
+    const setWidth = metrics?.setWidth || step * CATEGORY_COUNT
+
+    if (direction < 0 && slider.scrollLeft - step < step * 0.5) {
+      slider.style.scrollBehavior = 'auto'
+      slider.style.scrollSnapType = 'none'
+      slider.scrollLeft += setWidth
+      updateCategoryCurve()
+      void slider.offsetWidth
+      slider.style.scrollSnapType = 'x mandatory'
+      slider.style.scrollBehavior = 'smooth'
+    } else if (
+      direction > 0 &&
+      slider.scrollLeft + step > slider.scrollWidth - slider.clientWidth - step * 0.5
+    ) {
+      slider.style.scrollBehavior = 'auto'
+      slider.style.scrollSnapType = 'none'
+      slider.scrollLeft -= setWidth
+      updateCategoryCurve()
+      void slider.offsetWidth
+      slider.style.scrollSnapType = 'x mandatory'
+      slider.style.scrollBehavior = 'smooth'
+    }
+
+    slider.scrollBy({
+      left: direction * step,
       behavior: 'smooth',
     })
   }
@@ -230,6 +355,7 @@ function Dashboard() {
       slider.style.scrollSnapType = 'none'
       slider.classList.add('is-dragging')
       slider.scrollLeft = dragScrollLeftRef.current - diff
+      normalizeLoopPosition()
     }
   }
 
@@ -246,6 +372,7 @@ function Dashboard() {
       slider.classList.remove('is-dragging')
       slider.style.scrollBehavior = 'smooth'
       slider.style.scrollSnapType = 'x mandatory'
+      normalizeLoopPosition()
     }
     setTimeout(() => {
       hasDraggedRef.current = false
@@ -253,10 +380,35 @@ function Dashboard() {
   }
 
   useEffect(() => {
-    updateProgressBar()
-    window.addEventListener('resize', updateProgressBar)
-    return () => window.removeEventListener('resize', updateProgressBar)
-  }, [updateProgressBar])
+    const slider = categorySliderRef.current
+    if (slider) {
+      const metrics = getLoopMetrics(slider)
+      if (metrics && metrics.setWidth > 0) {
+        slider.style.scrollBehavior = 'auto'
+        slider.style.scrollSnapType = 'none'
+        slider.scrollLeft = metrics.setWidth
+        void slider.offsetWidth
+        slider.style.scrollSnapType = 'x mandatory'
+        slider.style.scrollBehavior = 'smooth'
+      }
+    }
+    updateCategoryCurve()
+
+    const handleResize = () => {
+      normalizeLoopPosition()
+      scheduleCurveUpdate()
+    }
+    window.addEventListener('resize', handleResize)
+    return () => {
+      window.removeEventListener('resize', handleResize)
+      if (curveRafRef.current) {
+        cancelAnimationFrame(curveRafRef.current)
+      }
+      if (scrollSettleTimerRef.current) {
+        clearTimeout(scrollSettleTimerRef.current)
+      }
+    }
+  }, [getLoopMetrics, normalizeLoopPosition, scheduleCurveUpdate, updateCategoryCurve])
 
   useEffect(() => {
     if (!token || backendLoading) return
@@ -312,17 +464,51 @@ function Dashboard() {
   }, [backendLoading])
 
   useEffect(() => {
+    if (backendLoading) return
+    let isMounted = true
+
+    fetch(`${API_URL}/submissions/public`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Could not load submissions.')
+        }
+        return response.json()
+      })
+      .then((data) => {
+        if (!isMounted || !Array.isArray(data)) return
+        setAllPublicSubmissions(data)
+
+        const counts = {}
+        data.forEach((submission) => {
+          if (submission.content_type) {
+            counts[submission.content_type] = (counts[submission.content_type] || 0) + 1
+          }
+        })
+        setCategoryCounts(counts)
+      })
+      .catch((error) => {
+        console.error('Error fetching public submissions:', error)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [backendLoading])
+
+  useEffect(() => {
     if (!searchOpen || allPublicSubmissions.length > 0) return
 
     fetch(`${API_URL}/submissions/public`)
       .then((response) => response.json())
       .then((data) => {
-        setAllPublicSubmissions(data)
+        if (Array.isArray(data)) {
+          setAllPublicSubmissions(data)
+        }
       })
       .catch((error) => {
         console.error('Error fetching search data:', error)
       })
-  }, [searchOpen])
+  }, [searchOpen, allPublicSubmissions.length])
 
   useEffect(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -393,7 +579,10 @@ function Dashboard() {
   const categories = [
     {
       title: 'Writing',
+      tags: 'STORIES • ESSAYS • CREATIVE WRITING',
       description: 'Stories, essays & creative writing',
+      singular: 'Entry submitted',
+      plural: 'Entries submitted',
       type: 'Writing',
       number: '01',
       image: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=80',
@@ -401,7 +590,10 @@ function Dashboard() {
     },
     {
       title: 'Drawing',
+      tags: 'SKETCHES • PAINTINGS • ILLUSTRATIONS',
       description: 'Sketches, paintings & illustrations',
+      singular: 'Artwork',
+      plural: 'Artworks',
       type: 'Drawing',
       number: '02',
       image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=900&q=80',
@@ -409,7 +601,10 @@ function Dashboard() {
     },
     {
       title: 'Poetry',
+      tags: 'VERSE • POETRY • COMPOSITIONS',
       description: 'Poetry & original compositions',
+      singular: 'Poem',
+      plural: 'Poems',
       type: 'Poem',
       number: '03',
       image: 'https://images.unsplash.com/photo-1649832708151-8221e8cc9e96?q=80&w=1074&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
@@ -417,7 +612,10 @@ function Dashboard() {
     },
     {
       title: 'Song',
+      tags: 'MELODY • LYRICS • ORIGINAL SONGS',
       description: 'Original songs & musical creations',
+      singular: 'Song',
+      plural: 'Songs',
       type: 'Song',
       number: '04',
       image: '/song-card.png',
@@ -425,7 +623,10 @@ function Dashboard() {
     },
     {
       title: 'Instrumental',
+      tags: 'INSTRUMENTS • MELODY • RHYTHM',
       description: 'Instrumental performances',
+      singular: 'Performance',
+      plural: 'Performances',
       type: 'Instrumental',
       number: '05',
       image: 'https://images.unsplash.com/photo-1520523839897-bd0b52f945a0?auto=format&fit=crop&w=900&q=80',
@@ -433,13 +634,24 @@ function Dashboard() {
     },
     {
       title: 'Dance',
+      tags: 'CLASSICAL • CONTEMPORARY • FOLK',
       description: 'Classical, contemporary & folk dance',
+      singular: 'Performance',
+      plural: 'Performances',
       type: 'Dance',
       number: '06',
       image: '/dance-card.png',
       icon: '/Icons/dance.svg',
     },
   ]
+
+  const getCategoryCountLabel = (category) => {
+    if (!categoryCounts) {
+      return category.description
+    }
+    const count = categoryCounts[category.type] ?? 0
+    return `${count} ${count === 1 ? category.singular : category.plural}`
+  }
 
   const specialPosts = featuredPosts.filter(
     (post) => post.feature_type === 'special'
@@ -553,89 +765,105 @@ function Dashboard() {
               <p className="showcase-description">
                 Create, share and inspire with writing, poetry, drawing, music and other original student creations.
               </p>
-
-              <div className="showcase-actions">
-                <Link to="/category/All" className="showcase-btn showcase-btn-primary">
-                  <span className="showcase-btn-text-full">Explore All Creations</span>
-                  <span className="showcase-btn-text-short">Explore</span>{' '}
-                  <span className="showcase-btn-arrow">→</span>
-                </Link>
-
-                <Link to="/submit" className="showcase-btn showcase-btn-secondary">
-                  + Add Post
-                </Link>
-              </div>
             </div>
           </div>
 
-          {/* SLIDER SECTION (3 CARDS VISIBLE + DRAG/SWIPE + ARROWS BESIDE CARDS) */}
-          <div className="showcase-slider-container">
-            <div className="showcase-slider-wrapper">
-              <button
-                type="button"
-                className="showcase-slider-arrow showcase-slider-prev"
-                onClick={() => scrollCategorySlider(-1)}
-                aria-label="Previous categories"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="15 18 9 12 15 6" />
-                </svg>
-              </button>
-
+          {/* CATEGORIES SECTION */}
+          <section className="categories-showcase" aria-label="Talent categories">
+            <div className="showcase-slider-container">
               <div
                 className="showcase-slider"
                 ref={categorySliderRef}
-                onScroll={updateProgressBar}
+                onScroll={handleCategoryScroll}
                 onPointerDown={handleSliderPointerDown}
                 onPointerMove={handleSliderPointerMove}
                 onPointerUp={handleSliderPointerUp}
                 onPointerCancel={handleSliderPointerUp}
                 onMouseLeave={handleSliderPointerUp}
               >
-                {categories.map((category) => (
-                  <Link
-                    key={category.type}
-                    to={`/category/${encodeURIComponent(category.type)}`}
-                    className="showcase-category-card"
-                    style={{ backgroundImage: `url(${category.image})` }}
-                    draggable={false}
-                    onDragStart={(e) => e.preventDefault()}
-                    onClick={(e) => {
-                      if (hasDraggedRef.current) {
-                        e.preventDefault()
-                        e.stopPropagation()
-                      }
-                    }}
-                  >
-                    <div className="showcase-card-overlay" />
+                {[0, 1, 2].flatMap((loopIdx) =>
+                  categories.map((category) => (
+                    <Link
+                      key={`${loopIdx}-${category.type}`}
+                      to={`/category/${encodeURIComponent(category.type)}`}
+                      className="showcase-category-card"
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        if (hasDraggedRef.current) {
+                          e.preventDefault()
+                          e.stopPropagation()
+                        }
+                      }}
+                    >
+                      <div
+                        className="showcase-card-bg"
+                        style={{ backgroundImage: `url(${category.image})` }}
+                        aria-hidden="true"
+                      />
+                      <div className="showcase-card-overlay" />
 
-                    <div className="showcase-card-bottom">
-                      <div className="showcase-card-info">
-                        <h3 className="showcase-card-title">{category.title}</h3>
-                        <p className="showcase-card-desc">{category.description}</p>
+                      <div className="showcase-card-top">
+                        <span className="showcase-card-number">{category.number}</span>
+                        <img
+                          src={category.icon}
+                          alt=""
+                          aria-hidden="true"
+                          className="showcase-card-icon"
+                          draggable={false}
+                        />
                       </div>
-                    </div>
-                  </Link>
-                ))}
+
+                      <div className="showcase-card-bottom">
+                        <div className="showcase-card-info">
+                          <span className="showcase-card-tags">{category.tags}</span>
+                          <h3 className="showcase-card-title">{category.title}</h3>
+                          <p className="showcase-card-count">{getCategoryCountLabel(category)}</p>
+                        </div>
+                      </div>
+                    </Link>
+                  ))
+                )}
               </div>
 
-              <button
-                type="button"
-                className="showcase-slider-arrow showcase-slider-next"
-                onClick={() => scrollCategorySlider(1)}
-                aria-label="Next categories"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-            </div>
+              {/* BOTTOM CAROUSEL CONTROLS + SUBMIT LINK */}
+              <div className="categories-controls">
+                <div className="categories-arrows">
+                  <button
+                    type="button"
+                    className="categories-arrow-btn"
+                    onClick={() => scrollCategorySlider(-1)}
+                    aria-label="Previous categories"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="19" y1="12" x2="5" y2="12" />
+                      <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                  </button>
 
-            {/* SLIDER PROGRESS BAR */}
-            <div className="showcase-progress-track">
-              <div className="showcase-progress-bar" ref={progressBarRef} />
+                  <button
+                    type="button"
+                    className="categories-arrow-btn"
+                    onClick={() => scrollCategorySlider(1)}
+                    aria-label="Next categories"
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="5" y1="12" x2="19" y2="12" />
+                      <polyline points="12 5 19 12 12 19" />
+                    </svg>
+                  </button>
+                </div>
+
+                <Link to="/submit" className="categories-submit-link">
+                  <span>Submit</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
+                </Link>
+              </div>
             </div>
-          </div>
+          </section>
         </div>
       </main>
 
