@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_URL } from "../config";
+import AmbientCanvas from "./AmbientCanvas";
 import "./Footer.css";
 
 const Footer = () => {
@@ -105,6 +106,7 @@ const Footer = () => {
 
   return (
     <footer className="site-footer">
+      <AmbientCanvas />
       <div className="footer-main">
 
         {/* 1. Owl Mascot Column */}

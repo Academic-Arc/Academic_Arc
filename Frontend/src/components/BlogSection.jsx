@@ -46,6 +46,38 @@ function BlogSection() {
     }
   }, [])
 
+  useEffect(() => {
+    if (loading) return
+    const elements = Array.from(
+      document.querySelectorAll('.blog-editorial-section [data-reveal]')
+    )
+    if (!elements.length) return
+
+    if (!('IntersectionObserver' in window)) {
+      elements.forEach((el) => el.classList.add('is-visible'))
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible')
+          } else {
+            entry.target.classList.remove('is-visible')
+          }
+        })
+      },
+      {
+        threshold: 0.01,
+        rootMargin: '-10% 0px -42% 0px',
+      }
+    )
+
+    elements.forEach((el) => observer.observe(el))
+    return () => observer.disconnect()
+  }, [loading, blogData])
+
   if (loading) {
     return null
   }
@@ -62,7 +94,7 @@ function BlogSection() {
   return (
     <section className="blog-editorial-section" aria-label="Editorial Magazine Section">
       {/* SECTION HEADER */}
-      <div className="blog-section-header">
+      <div className="blog-section-header" data-reveal="up">
         <div className="section-label">
           • EDITORIAL
         </div>
@@ -81,7 +113,7 @@ function BlogSection() {
         <div className="blog-editorial-grid">
           {/* LEFT COLUMN: Main Cover Story */}
           {cover && (
-            <article className="blog-cover-column">
+            <article className="blog-cover-column" data-reveal="up" data-reveal-delay="1">
               {/* Date-Issue line only stretching across the cover story */}
               <div className="blog-issue-divider">
                 <div className="blog-issue-line left"></div>
@@ -172,7 +204,7 @@ function BlogSection() {
 
           {/* RIGHT COLUMN: Sidebar Articles */}
           {sidebarArticles.length > 0 && (
-            <aside className="blog-sidebar-column">
+            <aside className="blog-sidebar-column" data-reveal="up" data-reveal-delay="2">
               <div className="blog-sidebar-header">
                 <h3>Read More</h3>
                 <div className="blog-sidebar-divider"></div>
