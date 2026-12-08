@@ -250,6 +250,33 @@ function AdminBlogs() {
     }
   }
 
+  const handleToggleVisibility = async (blog) => {
+    try {
+      const nextPublished = !blog.is_published
+      const res = await fetch(`${API_URL}/blogs/admin/${blog.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_published: nextPublished })
+      })
+
+      if (!res.ok) {
+        throw new Error('Failed to update article visibility')
+      }
+
+      setSuccessMsg(
+        nextPublished
+          ? 'Article is now visible on the website.'
+          : 'Article hidden from the main website.'
+      )
+      verifyAdminAndLoad()
+    } catch (err) {
+      showAlert(err.message, 'error')
+    }
+  }
+
   if (loading) {
     return (
       <div className="admin-loading">
@@ -322,7 +349,7 @@ function AdminBlogs() {
               blogs.map((b) => (
                 <div
                   key={b.id}
-                  className={`admin-featured-card admin-blog-card ${b.is_cover_story ? 'is-cover-story' : ''}`}
+                  className={`admin-featured-card admin-blog-card ${b.is_cover_story ? 'is-cover-story' : ''} ${!b.is_published ? 'is-hidden' : ''}`}
                 >
                   {b.cover_image_url && (
                     <div className="admin-blog-thumb">
@@ -338,6 +365,9 @@ function AdminBlogs() {
                       )}
                       {b.issue_label && (
                         <span className="admin-category-badge">{b.issue_label}</span>
+                      )}
+                      {!b.is_published && (
+                        <span className="admin-blog-hidden-badge">Hidden</span>
                       )}
                     </div>
 
@@ -359,6 +389,14 @@ function AdminBlogs() {
                       onClick={() => handleToggleCoverStory(b)}
                     >
                       {b.is_cover_story ? '★ Cover Story' : 'Set as Cover'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`admin-action-btn-light ${!b.is_published ? 'hidden-active' : ''}`}
+                      onClick={() => handleToggleVisibility(b)}
+                    >
+                      {b.is_published ? 'Hide' : 'Show'}
                     </button>
 
                     <button
