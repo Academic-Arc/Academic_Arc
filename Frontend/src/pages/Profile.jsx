@@ -6,8 +6,15 @@ import FacebookEmbed from './FacebookEmbed'
 import Navbar from '../components/Navbar'
 import { usePrompt } from '../context/PromptContext'
 import SubmissionModal from '../components/SubmissionModal'
+import { useSEO } from '../utils/seo'
 
 function Profile() {
+    useSEO({
+        title: 'My Profile | Academic Arc',
+        description: 'View and manage your Academic Arc profile and student submissions.',
+        path: '/profile',
+        noindex: true,
+    })
     const token = localStorage.getItem('access_token')
     const navigate = useNavigate()
     const location = useLocation()

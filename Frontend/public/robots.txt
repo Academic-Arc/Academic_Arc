@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /profile
+Disallow: /profile/
+Disallow: /submit
+Disallow: /login
+Disallow: /signup
+Disallow: /oauth/
 
 Sitemap: https://academicarc.in/sitemap.xml

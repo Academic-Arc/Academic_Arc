@@ -2,13 +2,14 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.limiter import limiter
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.database import Base, engine, settings
+from app.database import Base, engine, get_db, settings
 
 from app.models.user import User
 from app.models.like import PostLike
@@ -105,6 +106,56 @@ def health():
     return {
         "status": "ok"
     }
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def dynamic_sitemap(db: Session = Depends(get_db)):
+    base_url = "https://academicarc.in"
+    static_routes = [
+        ("/", "daily", "1.0"),
+        ("/category/All", "daily", "0.9"),
+        ("/category/Writing", "daily", "0.8"),
+        ("/category/Drawing", "daily", "0.8"),
+        ("/category/Poem", "daily", "0.8"),
+        ("/category/Song", "daily", "0.8"),
+        ("/category/Instrumental", "daily", "0.8"),
+        ("/category/Dance", "daily", "0.8"),
+        ("/blogs", "weekly", "0.8"),
+        ("/about", "monthly", "0.6"),
+        ("/privacy-policy", "yearly", "0.4"),
+    ]
+
+    urls = [
+        f"  <url>\n    <loc>{base_url}{path}</loc>\n    <changefreq>{freq}</changefreq>\n    <priority>{priority}</priority>\n  </url>"
+        for path, freq, priority in static_routes
+    ]
+
+    try:
+        published_blogs = (
+            db.query(Blog)
+            .filter(Blog.is_published == True)
+            .order_by(Blog.created_at.desc())
+            .all()
+        )
+        for blog in published_blogs:
+            lastmod = (
+                f"\n    <lastmod>{blog.created_at.strftime('%Y-%m-%d')}</lastmod>"
+                if blog.created_at
+                else ""
+            )
+            urls.append(
+                f"  <url>\n    <loc>{base_url}/blog/{blog.id}</loc>{lastmod}\n    <changefreq>monthly</changefreq>\n    <priority>0.7</priority>\n  </url>"
+            )
+    except Exception as e:
+        print("Dynamic sitemap blog query error:", e)
+
+    xml_content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls)
+        + "\n</urlset>\n"
+    )
+    return Response(content=xml_content, media_type="application/xml")
 
 
 @app.on_event("startup")

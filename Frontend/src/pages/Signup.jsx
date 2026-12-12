@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { API_URL } from "../config";
 import { usePrompt } from '../context/PromptContext'
+import { useSEO } from '../utils/seo'
 import './Signup.css'
 
 function Signup() {
+    useSEO({
+        title: 'Create Account | Academic Arc',
+        description: 'Create an Academic Arc account to share your writing, poetry, art, music, and performances.',
+        path: '/signup',
+        noindex: true,
+    })
     const navigate = useNavigate()
     const { showAlert } = usePrompt()
 

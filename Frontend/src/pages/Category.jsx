@@ -7,6 +7,7 @@ import CategorySidebar from '../components/CategorySidebar'
 import Navbar from '../components/Navbar'
 import { usePrompt } from '../context/PromptContext'
 import SubmissionModal from '../components/SubmissionModal'
+import { useSEO, SITE_URL, buildBreadcrumbSchema } from '../utils/seo'
 
 
 const CATEGORY_DESCRIPTIONS = {
@@ -141,7 +142,7 @@ function Category() {
       })
   }, [isLoggedIn])
 
-  useEffect(() => {
+  const categoryMeta = useMemo(() => {
     const categoryTitles = {
       All: 'All Creative Works – Student Talent | Academic Arc',
       Writing: 'Writing – Student Talent | Academic Arc',
@@ -152,56 +153,37 @@ function Category() {
       Dance: 'Dance – Student Talent | Academic Arc',
     }
 
-    const categoryDescriptions = {
-      All:
-        'Explore student sketches, stories, poetry, music and performances across Academic Arc.',
-      Writing:
-        'Explore original stories, essays and creative writing by students on Academic Arc.',
-      Drawing:
-        'Explore student sketches, paintings and illustrations on Academic Arc.',
-      Poem:
-        'Explore original poetry and compositions created by students on Academic Arc.',
-      Song:
-        'Discover original songs and musical creations by students on Academic Arc.',
-      Instrumental:
-        'Discover instrumental performances created and shared by students on Academic Arc.',
-      Dance:
-        'Explore classical, contemporary and folk dance performances by students on Academic Arc.',
-    }
-
-    document.title =
+    const title =
       categoryTitles[categoryName] ||
       `${categoryName} – Student Talent | Academic Arc`
 
     const description =
-      categoryDescriptions[categoryName] ||
+      CATEGORY_DESCRIPTIONS[categoryName] ||
       `Explore student ${categoryName.toLowerCase()} submissions on Academic Arc.`
 
-    let metaDescription = document.querySelector(
-      'meta[name="description"]'
-    )
-
-    if (!metaDescription) {
-      metaDescription = document.createElement('meta')
-      metaDescription.name = 'description'
-      document.head.appendChild(metaDescription)
-    }
-
-    metaDescription.setAttribute('content', description)
-
-    let canonical = document.querySelector('link[rel="canonical"]')
-
-    if (!canonical) {
-      canonical = document.createElement('link')
-      canonical.rel = 'canonical'
-      document.head.appendChild(canonical)
-    }
-
-    canonical.setAttribute(
-      'href',
-      `https://academicarc.in/category/${encodeURIComponent(categoryName)}`
-    )
+    return { title, description }
   }, [categoryName])
+
+  const categoryPath = `/category/${encodeURIComponent(categoryName)}`
+
+  useSEO({
+    title: categoryMeta.title,
+    description: categoryMeta.description,
+    path: categoryPath,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: categoryMeta.title,
+        description: categoryMeta.description,
+        url: `${SITE_URL}${categoryPath}`,
+      },
+      buildBreadcrumbSchema([
+        { name: 'Home', url: '/' },
+        { name: categoryName, url: categoryPath },
+      ]),
+    ],
+  })
 
   // Fetch public submissions
 

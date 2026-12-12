@@ -1,9 +1,30 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useSEO, SITE_URL, buildBreadcrumbSchema } from "../utils/seo";
 import "./Policy.css";
 
 function Policy() {
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'privacy' | 'copyright'
+
+  useSEO({
+    title: "Privacy & Copyright Policy | Academic Arc",
+    description:
+      "Read Academic Arc's privacy policy, student data protection commitments, and intellectual property and copyright standards.",
+    path: "/privacy-policy",
+    canonicalUrl: `${SITE_URL}/privacy-policy`,
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: "Privacy & Copyright Policy | Academic Arc",
+        url: `${SITE_URL}/privacy-policy`,
+      },
+      buildBreadcrumbSchema([
+        { name: "Home", url: "/" },
+        { name: "Privacy & Copyright Policy", url: "/privacy-policy" },
+      ]),
+    ],
+  });
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);

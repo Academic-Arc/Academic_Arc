@@ -3,9 +3,16 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { API_URL } from '../config'
 import Navbar from '../components/Navbar'
 import { usePrompt } from '../context/PromptContext'
+import { useSEO } from '../utils/seo'
 import './EditProfile.css'
 
 function EditProfile() {
+    useSEO({
+        title: 'Edit Profile | Academic Arc',
+        description: 'Update your Academic Arc profile details and preferences.',
+        path: '/profile/edit',
+        noindex: true,
+    })
     const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
     const { showConfirm } = usePrompt()

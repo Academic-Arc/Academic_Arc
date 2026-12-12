@@ -11,6 +11,7 @@ import Navbar from '../components/Navbar'
 import BlogSection from '../components/BlogSection'
 import SubmissionModal from '../components/SubmissionModal'
 import AmbientCanvas from '../components/AmbientCanvas'
+import { useSEO, SITE_URL, DEFAULT_TITLE, DEFAULT_DESCRIPTION } from '../utils/seo'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -299,6 +300,24 @@ function FeaturedCard({ post, onCardClick, isSpotlight = false }) {
 
 function Dashboard() {
   const { backendLoading } = useBackend()
+
+  useSEO({
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    path: '/',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      url: `${SITE_URL}/`,
+      isPartOf: {
+        '@type': 'WebSite',
+        name: 'Academic Arc',
+        url: SITE_URL,
+      },
+    },
+  })
 
   const [token, setToken] = useState(() =>
     localStorage.getItem('access_token')
