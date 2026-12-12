@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { API_URL } from "../config";
 import './Submit.css'
 import Navbar from '../components/Navbar'
+import { useSEO } from '../utils/seo'
 
 function formatFileSize(bytes) {
     if (!bytes || bytes === 0) return '0 B'
@@ -15,6 +16,13 @@ function formatFileSize(bytes) {
 function Submit() {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
+
+    useSEO({
+        title: 'Submit Your Creation | Academic Arc',
+        description: 'Submit your original writing, drawing, poetry, music, or dance performance to Academic Arc.',
+        path: '/submit',
+        noindex: true,
+    })
 
     const editId = searchParams.get('edit')
     const isEditMode = Boolean(editId)

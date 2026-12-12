@@ -1,8 +1,15 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSEO } from "../utils/seo";
 
 function OAuthCallback() {
   const navigate = useNavigate();
+
+  useSEO({
+    title: "Signing In... | Academic Arc",
+    path: "/oauth/callback",
+    noindex: true,
+  });
 
   useEffect(() => {
     const hash = window.location.hash.substring(1);

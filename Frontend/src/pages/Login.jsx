@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { API_URL } from "../config";
 import { usePrompt } from '../context/PromptContext'
+import { useSEO } from '../utils/seo'
 import './Login.css'
 
 function Login() {
+    useSEO({
+        title: 'Sign In | Academic Arc',
+        description: 'Sign in to your Academic Arc student account to submit and manage your creative work.',
+        path: '/login',
+        noindex: true,
+    })
     const navigate = useNavigate()
     const location = useLocation()
     const { showAlert, showToast } = usePrompt()

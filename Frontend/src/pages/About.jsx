@@ -1,8 +1,29 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
+import { useSEO, SITE_URL, buildBreadcrumbSchema } from "../utils/seo";
 import "./About.css";
 
 function About() {
+  useSEO({
+    title: "About Academic Arc – Student Talent & Cultural Magazine",
+    description:
+      "Learn about Academic Arc, a student cultural magazine celebrating creativity, writing, poetry, art, music, and dance beyond the classroom.",
+    path: "/about",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "AboutPage",
+        name: "About Academic Arc",
+        description:
+          "Academic Arc is a cultural magazine created to celebrate student creativity, talent, and expression.",
+        url: `${SITE_URL}/about`,
+      },
+      buildBreadcrumbSchema([
+        { name: "Home", url: "/" },
+        { name: "About", url: "/about" },
+      ]),
+    ],
+  });
 
   const teamMembers = [
     {

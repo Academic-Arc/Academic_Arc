@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { API_URL } from '../config'
 import Navbar from '../components/Navbar'
+import { useSEO, SITE_URL, buildBreadcrumbSchema } from '../utils/seo'
 import './AllBlogs.css'
 
 function AllBlogs() {
@@ -11,6 +12,27 @@ function AllBlogs() {
   const [error, setError] = useState(null)
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
+
+  useSEO({
+    title: 'All Blogs & Editorial Stories | Academic Arc',
+    description:
+      'Explore stories, educational insights, student perspectives, and editorial features from Academic Arc.',
+    path: '/blogs',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Blog',
+        name: 'Academic Arc Editorial Blogs',
+        description:
+          'Stories, educational insights, and creative perspectives from Academic Arc.',
+        url: `${SITE_URL}/blogs`,
+      },
+      buildBreadcrumbSchema([
+        { name: 'Home', url: '/' },
+        { name: 'Blogs', url: '/blogs' },
+      ]),
+    ],
+  })
 
   useEffect(() => {
     window.scrollTo(0, 0)

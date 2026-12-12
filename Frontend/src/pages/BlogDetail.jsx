@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { API_URL } from '../config'
 import Navbar from '../components/Navbar'
+import { useSEO, SITE_URL, DEFAULT_IMAGE, buildBreadcrumbSchema } from '../utils/seo'
 import './BlogDetail.css'
 
 function BlogDetail() {
@@ -12,6 +13,51 @@ function BlogDetail() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [copied, setCopied] = useState(false)
+
+  useSEO({
+    title: blog
+      ? `${blog.title} | Academic Arc`
+      : error
+        ? 'Article Not Found | Academic Arc'
+        : 'Loading Article... | Academic Arc',
+    description:
+      blog?.excerpt ||
+      'Read editorial stories, student perspectives, and creative insights on Academic Arc.',
+    path: `/blog/${id}`,
+    image: blog?.cover_image_url || DEFAULT_IMAGE,
+    type: blog ? 'article' : 'website',
+    noindex: Boolean(error),
+    jsonLd: blog
+      ? [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BlogPosting',
+            headline: blog.title,
+            description: blog.excerpt || blog.title,
+            image: blog.cover_image_url || DEFAULT_IMAGE,
+            url: `${SITE_URL}/blog/${id}`,
+            datePublished: blog.created_at || blog.published_date || undefined,
+            author: {
+              '@type': 'Person',
+              name: blog.author_name || 'Academic Arc Editorial',
+            },
+            publisher: {
+              '@type': 'Organization',
+              name: 'Academic Arc',
+              logo: {
+                '@type': 'ImageObject',
+                url: `${SITE_URL}/Short%20Logo.png`,
+              },
+            },
+          },
+          buildBreadcrumbSchema([
+            { name: 'Home', url: '/' },
+            { name: 'Blogs', url: '/blogs' },
+            { name: blog.title, url: `/blog/${id}` },
+          ]),
+        ]
+      : null,
+  })
 
   useEffect(() => {
     window.scrollTo(0, 0)

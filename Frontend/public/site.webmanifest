@@ -1,0 +1,21 @@
+{
+  "name": "Academic Arc",
+  "short_name": "Academic Arc",
+  "description": "India's first student talent showcase — more than a magazine. Create, share and inspire with Academic Arc.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#181817",
+  "theme_color": "#181817",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/Short Logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

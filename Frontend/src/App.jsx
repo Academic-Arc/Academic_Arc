@@ -29,6 +29,7 @@ import SkeletonLoader from './components/SkeletonLoader'
 import BlogDetail from './pages/BlogDetail'
 import AllBlogs from './pages/AllBlogs'
 import { PromptProvider } from './context/PromptContext'
+import { applySEO } from './utils/seo'
 
 function App() {
 
@@ -88,6 +89,13 @@ function App() {
 
     useEffect(() => {
       window.scrollTo(0, 0);
+      if (location.pathname.startsWith('/admin')) {
+        applySEO({
+          title: 'Admin Panel | Academic Arc',
+          path: location.pathname,
+          noindex: true,
+        })
+      }
     }, [location.pathname]);
 
     const showFooter =
