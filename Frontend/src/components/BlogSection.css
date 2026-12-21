@@ -42,8 +42,9 @@
 
 .blog-section-header h2 {
   margin: 0 0 10px;
+  font-family: 'Playfair Display', Georgia, serif;
   color: #171717;
-  font-size: 38px;
+  font-size: clamp(32px, 3.4vw, 44px);
   line-height: 1.15;
   font-weight: 700;
 }

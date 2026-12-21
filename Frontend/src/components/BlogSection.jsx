@@ -69,8 +69,8 @@ function BlogSection() {
         })
       },
       {
-        threshold: 0.01,
-        rootMargin: '-10% 0px -42% 0px',
+        threshold: 0.06,
+        rootMargin: '-4% 0px -12% 0px',
       }
     )
 

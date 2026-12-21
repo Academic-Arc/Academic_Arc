@@ -131,6 +131,14 @@
   transform: translateY(0);
 }
 
+[data-reveal][data-reveal-delay="1"].is-visible {
+  transition-delay: 0.1s;
+}
+
+[data-reveal][data-reveal-delay="2"].is-visible {
+  transition-delay: 0.18s;
+}
+
 /* ==========================================================================
    1. CENTERPIECE HERO
    ========================================================================== */
@@ -517,7 +525,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 32px;
+  margin-bottom: 56px;
   flex-wrap: wrap;
 }
 
