@@ -1,7 +1,19 @@
 :root {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #f5f2ed;
-  background: #181817;
+  --aa-accent: #f07c22;
+  --aa-accent-hover: #ff8b35;
+  --aa-bg-dark: #181817;
+  --aa-bg-footer: #0f0e0d;
+  --aa-bg-cream: #f5f2ed;
+  --aa-bg-sand: #eae4db;
+  --aa-text-light: #f5f2ed;
+  --aa-text-dark: #171717;
+  --aa-font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --aa-font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --aa-focus-ring: 2px solid var(--aa-accent);
+
+  font-family: var(--aa-font-sans);
+  color: var(--aa-text-light);
+  background: var(--aa-bg-dark);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -18,11 +30,12 @@ body {
   padding: 0;
   min-width: 320px;
   min-height: 100%;
-  background: #181817;
+  background: var(--aa-bg-dark);
 }
 
 body {
   min-height: 100vh;
+  min-height: 100svh;
 }
 
 a {
@@ -36,7 +49,25 @@ select {
   font: inherit;
 }
 
+:is(button, a, input, textarea, select, [role="button"], [tabindex]):focus-visible {
+  outline: var(--aa-focus-ring) !important;
+  outline-offset: 2px;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-variant-numeric: slashed-zero;
+}
+
+blockquote,
+q {
+  hanging-punctuation: first allow-end;
+}
+
 #root {
   width: 100%;
   min-height: 100vh;
+  min-height: 100svh;
 }
