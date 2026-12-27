@@ -779,24 +779,6 @@ function Dashboard() {
         },
       })
 
-      // Section & heading reveals (start: 'top 85%')
-      gsap.utils.toArray('[data-gsap-reveal]').forEach((el) => {
-        gsap.fromTo(
-          el,
-          { y: 38, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.9,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 85%',
-              once: true,
-            },
-          }
-        )
-      })
     }, dashboardRef)
 
     return () => {
@@ -808,13 +790,39 @@ function Dashboard() {
     }
   }, [backendLoading])
 
-  // Refresh ScrollTrigger when featured posts or tabs change
+  // Bidirectional scroll reveal for all [data-gsap-reveal] sections (including async featured)
   useEffect(() => {
     if (backendLoading) return
+
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray('[data-gsap-reveal]').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { y: 34, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.75,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 84%',
+              end: 'bottom 12%',
+              toggleActions: 'play reverse play reverse',
+            },
+          }
+        )
+      })
+    }, dashboardRef)
+
     const timer = setTimeout(() => {
       ScrollTrigger.refresh()
     }, 120)
-    return () => clearTimeout(timer)
+
+    return () => {
+      clearTimeout(timer)
+      ctx.revert()
+    }
   }, [backendLoading, featuredPosts, featuredTab, featuredTypeFilter])
 
   const getCategoryCountLabel = (category) => {

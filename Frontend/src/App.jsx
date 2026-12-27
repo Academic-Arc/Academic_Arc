@@ -28,6 +28,7 @@ import Policy from './pages/Policy'
 import SkeletonLoader from './components/SkeletonLoader'
 import BlogDetail from './pages/BlogDetail'
 import AllBlogs from './pages/AllBlogs'
+import Sitemap from './pages/Sitemap'
 import { PromptProvider } from './context/PromptContext'
 import { applySEO } from './utils/seo'
 
@@ -108,6 +109,7 @@ function App() {
       location.pathname === "/policy" ||
       location.pathname === "/privacy-policy" ||
       location.pathname === "/blogs" ||
+      location.pathname === "/sitemap" ||
       location.pathname.startsWith("/category/") ||
       location.pathname.startsWith("/blog/");
   return (
@@ -131,6 +133,7 @@ function App() {
             <Route path="/privacy-policy" element={<Policy />} />
             <Route path="/blogs" element={<AllBlogs />} />
             <Route path="/blog/:id" element={<BlogDetail />} />
+            <Route path="/sitemap" element={<Sitemap />} />
 
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/posts" element={<AdminPosts />} />

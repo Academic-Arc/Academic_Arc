@@ -5,6 +5,7 @@
 .admin-sidebar {
     width: 250px;
     min-height: 100vh;
+  min-height: 100svh;
     background: #202020;
     color: #ffffff;
     display: flex;

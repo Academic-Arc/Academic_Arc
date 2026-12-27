@@ -1,5 +1,6 @@
 .login-page {
     min-height: 100vh;
+  min-height: 100svh;
     display: flex;
     background: #f8f6f1;
     font-family: Arial, sans-serif;
@@ -12,6 +13,7 @@
 .login-left {
     width: 46%;
     min-height: 100vh;
+  min-height: 100svh;
     background: #191918;
 
     display: flex;
@@ -94,6 +96,7 @@
 .login-right {
     width: 54%;
     min-height: 100vh;
+  min-height: 100svh;
 
     display: flex;
     align-items: center;

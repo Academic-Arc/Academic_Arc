@@ -1,0 +1,155 @@
+/* ==========================================================================
+   SITE MAP PAGE - LIGHT EDITORIAL THEME
+   ========================================================================== */
+
+.sitemap-page {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0 clamp(24px, 8vw, 250px) 80px;
+  background: #f7f5f0;
+  color: #181817;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.sitemap-container {
+  max-width: 1080px;
+  margin: 28px auto 0;
+}
+
+.sitemap-top-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.sitemap-top-row h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: #171717;
+}
+
+.sitemap-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #77736d;
+}
+
+.sitemap-breadcrumb a {
+  color: #f07c22;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.sitemap-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.sitemap-breadcrumb-current {
+  color: #171717;
+  font-weight: 600;
+}
+
+.sitemap-card {
+  background: #ffffff;
+  border: 1px solid #dfdbd4;
+  border-radius: 12px;
+  padding: 28px 34px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+}
+
+.sitemap-tree {
+  margin: 0;
+  padding-left: 20px;
+  list-style-type: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sitemap-group-item::marker {
+  color: #f07c22;
+}
+
+.sitemap-group-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sitemap-group-link {
+  color: #171717;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.sitemap-group-link:hover {
+  color: #f07c22;
+  text-decoration: underline;
+}
+
+.sitemap-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #77736d;
+  padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.sitemap-toggle-btn:hover {
+  color: #f07c22;
+}
+
+.sitemap-toggle-btn.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.sitemap-subtree {
+  margin: 8px 0 4px;
+  padding-left: 24px;
+  list-style-type: circle;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sitemap-sub-item::marker {
+  color: #9e9991;
+}
+
+.sitemap-sub-link {
+  color: #3f3c37;
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.sitemap-sub-link:hover {
+  color: #f07c22;
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .sitemap-page {
+    padding: 0 16px 60px;
+  }
+
+  .sitemap-top-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sitemap-card {
+    padding: 22px 20px;
+  }
+}

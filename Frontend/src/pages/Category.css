@@ -1,5 +1,6 @@
 .category-page {
   min-height: 100vh;
+  min-height: 100svh;
   background-color: #f9f6f0;
   background-image:
     radial-gradient(ellipse at 100% 0%, rgba(246, 219, 185, 0.45) 0%, rgba(249, 246, 240, 0) 55%),

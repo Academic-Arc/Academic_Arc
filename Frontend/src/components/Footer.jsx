@@ -234,13 +234,9 @@ const Footer = () => {
               </a>
             </li>
             <li>
-              <a
-                href="#contact"
-                onClick={handleContactClick}
-                className="footer-nav-link"
-              >
-                Contact
-              </a>
+              <Link to="/sitemap" className="footer-nav-link">
+                Sitemap
+              </Link>
             </li>
           </ul>
 

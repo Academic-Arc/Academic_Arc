@@ -1,6 +1,7 @@
 
 .skeleton-dashboard {
   min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
   color: #f5f2ed;
   background: #181817;

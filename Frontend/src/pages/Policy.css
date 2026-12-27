@@ -1,5 +1,6 @@
 .policy-page {
   min-height: 100vh;
+  min-height: 100svh;
   padding: 0 clamp(24px, 8vw, 250px) 50px;
   background: #f7f5f1;
   color: #242424;
