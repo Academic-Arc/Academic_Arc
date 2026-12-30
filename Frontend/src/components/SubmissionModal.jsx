@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { API_URL } from '../config'
 import FacebookEmbed from '../pages/FacebookEmbed'
 import { usePrompt } from '../context/PromptContext'
+import BookmarkIcon from './BookmarkIcon'
 import './SubmissionModal.css'
 
 // Comment presets categories & templates
@@ -124,6 +125,8 @@ function SubmissionModal({
   onCommentCountUpdate,
   onDelete,
   isOwner,
+  isSaved: isSavedProp,
+  onSaveToggle,
   initialOpenPresets = false,
 }) {
   const navigate = useNavigate()
@@ -167,6 +170,65 @@ function SubmissionModal({
     like_count: submission?.like_count || 0,
   })
   const [liking, setLiking] = useState(false)
+  const [isSaved, setIsSaved] = useState(Boolean(isSavedProp ?? submission?.is_saved))
+  const [savingPost, setSavingPost] = useState(false)
+
+  useEffect(() => {
+    if (typeof isSavedProp === 'boolean') {
+      setIsSaved(isSavedProp)
+    }
+  }, [isSavedProp])
+
+  useEffect(() => {
+    if (typeof isSavedProp === 'boolean' || !token || !submission?.id) return
+    let isMounted = true
+    fetch(`${API_URL}/submissions/saved/ids`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && Array.isArray(data?.saved_ids)) {
+          setIsSaved(data.saved_ids.includes(submission.id))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+    }
+  }, [isSavedProp, submission?.id, token])
+
+  const handleToggleSave = async () => {
+    if (!isLoggedIn) {
+      showAlert('Please log in to save posts.', 'info')
+      return
+    }
+    if (savingPost || !submission?.id) return
+
+    const wasSaved = isSaved
+    const nextSaved = !wasSaved
+    setIsSaved(nextSaved)
+    setSavingPost(true)
+
+    try {
+      const response = await fetch(`${API_URL}/submissions/${submission.id}/save`, {
+        method: nextSaved ? 'POST' : 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) throw new Error('Failed to update saved state')
+
+      onSaveToggle?.(submission.id, nextSaved)
+      showToast(
+        nextSaved ? 'Post saved successfully' : 'Post removed from saved',
+        nextSaved ? 'success' : 'info'
+      )
+    } catch (err) {
+      console.error('Save error:', err)
+      setIsSaved(wasSaved)
+      showToast('Could not update saved post. Please try again.', 'error')
+    } finally {
+      setSavingPost(false)
+    }
+  }
 
   // Comments state
   const [comments, setComments] = useState([])
@@ -695,6 +757,17 @@ function SubmissionModal({
 
   const renderMenuDropdown = () => (
     <div className="submission-viewer-dropdown">
+      <button
+        type="button"
+        className={`save-option ${isSaved ? 'is-saved' : ''}`}
+        onClick={() => {
+          setMenuOpen(false)
+          handleToggleSave()
+        }}
+      >
+        <BookmarkIcon filled={isSaved} size={15} />
+        <span>{isSaved ? 'Remove from Saved' : 'Save'}</span>
+      </button>
       {isPostOwner ? (
         <>
           <button

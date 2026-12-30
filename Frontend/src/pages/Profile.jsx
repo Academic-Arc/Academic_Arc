@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { API_URL } from "../config";
 import './Profile.css'
+import '../components/SkeletonLoader.css'
 import FacebookEmbed from './FacebookEmbed'
 import Navbar from '../components/Navbar'
 import { usePrompt } from '../context/PromptContext'
 import SubmissionModal from '../components/SubmissionModal'
+import BookmarkIcon from '../components/BookmarkIcon'
 import { useSEO } from '../utils/seo'
 
 function Profile() {
@@ -40,6 +42,15 @@ function Profile() {
     const submissionMenuRef = useRef(null)
 
     const [selectedSubmission, setSelectedSubmission] = useState(null)
+
+    const [activeTab, setActiveTab] = useState('submissions')
+    const [savedPosts, setSavedPosts] = useState([])
+    const [savedTotalCount, setSavedTotalCount] = useState(0)
+    const [savedHasMore, setSavedHasMore] = useState(false)
+    const [savedLoading, setSavedLoading] = useState(false)
+    const [savedLoadingMore, setSavedLoadingMore] = useState(false)
+    const [savedError, setSavedError] = useState('')
+    const [savedIds, setSavedIds] = useState(new Set())
 
     const isOAuthSetup =
         new URLSearchParams(location.search).get('oauth_setup') === 'true'
@@ -106,6 +117,59 @@ function Profile() {
 
         fetchProfile()
     }, [token])
+
+    const fetchSavedPosts = useCallback(async (offset = 0, append = false) => {
+        if (!token) return
+        if (append) {
+            setSavedLoadingMore(true)
+        } else {
+            setSavedLoading(true)
+            setSavedError('')
+        }
+
+        try {
+            const response = await fetch(
+                `${API_URL}/submissions/saved?limit=12&offset=${offset}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            )
+
+            if (!response.ok) {
+                throw new Error('Could not load saved posts. Please try again.')
+            }
+
+            const data = await response.json()
+            const items = Array.isArray(data?.items) ? data.items : []
+
+            setSavedPosts((prev) => (append ? [...prev, ...items] : items))
+            setSavedTotalCount(
+                typeof data?.total_count === 'number' ? data.total_count : items.length
+            )
+            setSavedHasMore(Boolean(data?.has_more))
+
+            setSavedIds((prev) => {
+                const next = append ? new Set(prev) : new Set()
+                items.forEach((item) => next.add(item.id))
+                return next
+            })
+        } catch (err) {
+            if (!append) {
+                setSavedError(err.message || 'Could not load saved posts.')
+            } else {
+                showToast('Could not load more saved posts.', 'error')
+            }
+        } finally {
+            setSavedLoading(false)
+            setSavedLoadingMore(false)
+        }
+    }, [token, showToast])
+
+    useEffect(() => {
+        fetchSavedPosts(0, false)
+    }, [fetchSavedPosts])
 
     useEffect(() => {
         const openSubmissionId = location.state?.openSubmissionId
@@ -589,6 +653,64 @@ function Profile() {
         )
     }
 
+    const handleToggleSave = async (submission) => {
+        const wasSaved = savedIds.has(submission.id)
+        const nextSaved = !wasSaved
+        const prevSavedPosts = savedPosts
+        const prevTotal = savedTotalCount
+
+        setSavedIds((prev) => {
+            const next = new Set(prev)
+            if (nextSaved) next.add(submission.id)
+            else next.delete(submission.id)
+            return next
+        })
+
+        if (nextSaved) {
+            setSavedPosts((prev) =>
+                prev.some((item) => item.id === submission.id)
+                    ? prev
+                    : [{ ...submission, is_saved: true }, ...prev]
+            )
+            setSavedTotalCount((prev) => prev + 1)
+        } else {
+            setSavedPosts((prev) => prev.filter((item) => item.id !== submission.id))
+            setSavedTotalCount((prev) => Math.max(0, prev - 1))
+        }
+
+        try {
+            const response = await fetch(
+                `${API_URL}/submissions/${submission.id}/save`,
+                {
+                    method: nextSaved ? 'POST' : 'DELETE',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+            )
+
+            if (!response.ok) {
+                throw new Error('Could not update saved post.')
+            }
+
+            showToast(
+                nextSaved ? 'Post saved successfully' : 'Post removed from saved',
+                nextSaved ? 'success' : 'info'
+            )
+        } catch (err) {
+            console.error('Error toggling saved post:', err)
+            setSavedIds((prev) => {
+                const reverted = new Set(prev)
+                if (wasSaved) reverted.add(submission.id)
+                else reverted.delete(submission.id)
+                return reverted
+            })
+            setSavedPosts(prevSavedPosts)
+            setSavedTotalCount(prevTotal)
+            showToast('Could not update saved post. Please try again.', 'error')
+        }
+    }
+
     const handleDeleteSubmission = async (
         submissionId
     ) => {
@@ -1033,281 +1155,269 @@ function Profile() {
                 </section>
 
 
-                {/* SUBMISSIONS */}
+                {/* SUBMISSIONS & SAVED POSTS */}
 
                 <section className="submissions-section">
 
                     <div className="section-heading">
 
                         <span>
-                            YOUR WORK
+                            {activeTab === 'saved' ? 'BOOKMARKED' : 'YOUR WORK'}
                         </span>
 
-                        <h2>
-                            My Submissions (
-                            {submissions.length}
-                            )
-                        </h2>
+                        <div className="profile-section-tabs" role="tablist" aria-label="Profile post sections">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'submissions'}
+                                className={`profile-tab-btn ${activeTab === 'submissions' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('submissions')}
+                            >
+                                My Submissions ({submissions.length})
+                            </button>
+
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'saved'}
+                                className={`profile-tab-btn ${activeTab === 'saved' ? 'active' : ''}`}
+                                onClick={() => setActiveTab('saved')}
+                            >
+                                <BookmarkIcon filled={activeTab === 'saved'} size={15} />
+                                <span>Saved ({savedTotalCount})</span>
+                            </button>
+                        </div>
 
                     </div>
 
-                    {submissions.length === 0 ? (
+                    {(() => {
+                        const renderSubmissionTile = (submission) => {
+                            const categoryClass = getCategoryClass(submission)
+                            const menuKey = `${activeTab}-${submission.id}`
+                            const menuOpen = openSubmissionMenu === menuKey
+                            const isOwner = submission.user_id === user?.id
+                            const isPostSaved = savedIds.has(submission.id)
 
-                        <div className="empty-submissions">
-
-                            <p>
-                                You haven't submitted
-                                anything yet.
-                            </p>
-
-                        </div>
-
-                    ) : (
-
-                        <div className="submission-grid">
-
-                            {submissions.map(
-                                (submission) => {
-
-                                    const image =
-                                        isImage(
-                                            submission
-                                        )
-
-                                    const video =
-                                        isVideo(
-                                            submission
-                                        )
-
-                                    const audio =
-                                        isAudio(
-                                            submission
-                                        )
-
-                                    const categoryClass =
-                                        getCategoryClass(
-                                            submission
-                                        )
-
-                                    const menuOpen =
-                                        openSubmissionMenu ===
-                                        submission.id
-
-                                    return (
-
-                                        <article
-                                            className={`profile-submission-tile ${categoryClass}`}
-                                            key={submission.id}
-                                            onClick={() => openSubmissionViewer(submission)}
-                                        >
-
-                                            {/* TILE CONTENT */}
-
-                                            <div className="submission-tile-content">
-
-                                                {isImage(submission) && submission.media_url ? (
-
-                                                    <img
-                                                        src={submission.media_url}
-                                                        alt={submission.heading}
-                                                    />
-
-                                                ) : isVideo(submission) &&
-                                                    submission.media_url &&
-                                                    !isExternalLink(submission) ? (
-
-                                                    <video
-                                                        src={submission.media_url}
-                                                        muted
-                                                        playsInline
-                                                        preload="metadata"
-                                                    />
-
-                                                ) : getLinkPlatform(
-                                                    submission.media_url
-                                                ) === 'facebook' ? (
-
-                                                    <div className="facebook-tile-preview">
-
-                                                        <FacebookEmbed
-                                                            url={submission.media_url}
-                                                            className="facebook-grid-embed"
-                                                        />
-
-                                                    </div>
-
-                                                ) : getLinkThumbnail(submission) ? (
-
-                                                    <img
-                                                        src={getLinkThumbnail(submission)}
-                                                        alt={submission.heading}
-                                                        onError={(event) => {
-                                                            event.currentTarget.style.display =
-                                                                'none'
-                                                        }}
-                                                    />
-
-                                                ) : submission.media_url ? (
-
-                                                    <div className="external-link-preview">
-
-                                                        <div className="external-link-icon">
-                                                            ↗
-                                                        </div>
-
-                                                        <strong>
-                                                            {getLinkPlatform(
-                                                                submission.media_url
-                                                            ) === 'drive'
-                                                                ? 'Google Drive'
-                                                                : 'External Link'}
-                                                        </strong>
-
-                                                        <span>
-                                                            {submission.heading}
-                                                        </span>
-
-                                                    </div>
-
-                                                ) : (
-
-                                                    <div className="submission-text-preview">
-
-                                                        <div className="submission-preview-icon">
-                                                            {getSubmissionIcon(submission)}
-                                                        </div>
-
-                                                        <h3>
-                                                            {submission.heading}
-                                                        </h3>
-
-                                                        {submission.written_content && (
-                                                            <p>
-                                                                {submission.written_content}
-                                                            </p>
-                                                        )}
-
-                                                    </div>
-
-                                                )}
-
+                            return (
+                                <article
+                                    className={`profile-submission-tile ${categoryClass}`}
+                                    key={menuKey}
+                                    onClick={() => openSubmissionViewer(submission)}
+                                >
+                                    {/* TILE CONTENT */}
+                                    <div className="submission-tile-content">
+                                        {isImage(submission) && submission.media_url ? (
+                                            <img
+                                                src={submission.media_url}
+                                                alt={submission.heading}
+                                            />
+                                        ) : isVideo(submission) &&
+                                            submission.media_url &&
+                                            !isExternalLink(submission) ? (
+                                            <video
+                                                src={submission.media_url}
+                                                muted
+                                                playsInline
+                                                preload="metadata"
+                                            />
+                                        ) : getLinkPlatform(submission.media_url) === 'facebook' ? (
+                                            <div className="facebook-tile-preview">
+                                                <FacebookEmbed
+                                                    url={submission.media_url}
+                                                    className="facebook-grid-embed"
+                                                />
                                             </div>
-
-                                            {/* HOVER / INFO OVERLAY */}
-
-                                            <div className="submission-tile-overlay">
-
-                                                <div className="submission-tile-info">
-
-                                                    <strong>
-                                                        {
-                                                            submission.heading
-                                                        }
-                                                    </strong>
-
-                                                    <span>
-                                                        {
-                                                            submission.content_type
-                                                        }
-                                                    </span>
-
+                                        ) : getLinkThumbnail(submission) ? (
+                                            <img
+                                                src={getLinkThumbnail(submission)}
+                                                alt={submission.heading}
+                                                onError={(event) => {
+                                                    event.currentTarget.style.display = 'none'
+                                                }}
+                                            />
+                                        ) : submission.media_url ? (
+                                            <div className="external-link-preview">
+                                                <div className="external-link-icon">↗</div>
+                                                <strong>
+                                                    {getLinkPlatform(submission.media_url) === 'drive'
+                                                        ? 'Google Drive'
+                                                        : 'External Link'}
+                                                </strong>
+                                                <span>{submission.heading}</span>
+                                            </div>
+                                        ) : (
+                                            <div className="submission-text-preview">
+                                                <div className="submission-preview-icon">
+                                                    {getSubmissionIcon(submission)}
                                                 </div>
-
+                                                <h3>{submission.heading}</h3>
+                                                {submission.written_content && (
+                                                    <p>{submission.written_content}</p>
+                                                )}
                                             </div>
+                                        )}
+                                    </div>
 
+                                    {/* HOVER / INFO OVERLAY */}
+                                    <div className="submission-tile-overlay">
+                                        <div className="submission-tile-info">
+                                            <strong>{submission.heading}</strong>
+                                            <span>{submission.content_type}</span>
+                                        </div>
+                                    </div>
 
-                                            {/* THREE DOTS */}
+                                    {/* THREE DOTS */}
+                                    <div
+                                        className="profile-submission-menu"
+                                        ref={menuOpen ? submissionMenuRef : null}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="profile-submission-menu-button"
+                                            onClick={(event) => {
+                                                event.stopPropagation()
+                                                toggleSubmissionMenu(menuKey)
+                                            }}
+                                            aria-label="Submission options"
+                                            aria-expanded={menuOpen}
+                                        >
+                                            ⋯
+                                        </button>
 
+                                        {menuOpen && (
                                             <div
-                                                className="profile-submission-menu"
-                                                ref={
-                                                    menuOpen
-                                                        ? submissionMenuRef
-                                                        : null
-                                                }
+                                                className="profile-submission-dropdown"
+                                                onClick={(event) => event.stopPropagation()}
                                             >
+                                                <button
+                                                    type="button"
+                                                    className={`save-option ${isPostSaved ? 'is-saved' : ''}`}
+                                                    onClick={() => {
+                                                        setOpenSubmissionMenu(null)
+                                                        handleToggleSave(submission)
+                                                    }}
+                                                >
+                                                    <BookmarkIcon filled={isPostSaved} size={14} />
+                                                    <span>
+                                                        {isPostSaved ? 'Remove from Saved' : 'Save'}
+                                                    </span>
+                                                </button>
+
+                                                {isOwner && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleEditSubmission(submission.id)
+                                                        }
+                                                    >
+                                                        ✏️ Edit post
+                                                    </button>
+                                                )}
 
                                                 <button
                                                     type="button"
-                                                    className="profile-submission-menu-button"
-                                                    onClick={(
-                                                        event
-                                                    ) => {
-
-                                                        event.stopPropagation()
-
-                                                        toggleSubmissionMenu(
-                                                            submission.id
-                                                        )
-
+                                                    className="share-option"
+                                                    onClick={() => {
+                                                        setOpenSubmissionMenu(null)
+                                                        handleShare(submission)
                                                     }}
-                                                    aria-label="Submission options"
-                                                    aria-expanded={
-                                                        menuOpen
-                                                    }
                                                 >
-                                                    ⋯
+                                                    <img src="/Icons/share.svg" alt="Share" /> Share
                                                 </button>
 
-                                                {menuOpen && (
-
-                                                    <div className="profile-submission-dropdown">
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handleEditSubmission(
-                                                                    submission.id
-                                                                )
-                                                            }
-                                                        >
-                                                            ✏️ Edit post
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="share-option"
-                                                            onClick={() => {
-                                                                setOpenSubmissionMenu(null)
-                                                                handleShare(submission)
-                                                            }}
-                                                        >
-                                                            <img
-                                                                src="/Icons/share.svg"
-                                                                alt="Share"
-                                                            /> Share
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            className="delete-option"
-                                                            onClick={() =>
-                                                                handleDeleteSubmission(
-                                                                    submission.id
-                                                                )
-                                                            }
-                                                        >
-                                                            <img
-                                                                src="/Icons/f7_trash.svg"
-                                                                alt="Delete"
-                                                            /> Delete post
-                                                        </button>
-
-                                                    </div>
-
+                                                {isOwner && (
+                                                    <button
+                                                        type="button"
+                                                        className="delete-option"
+                                                        onClick={() =>
+                                                            handleDeleteSubmission(submission.id)
+                                                        }
+                                                    >
+                                                        <img src="/Icons/f7_trash.svg" alt="Delete" /> Delete post
+                                                    </button>
                                                 )}
-
                                             </div>
+                                        )}
+                                    </div>
+                                </article>
+                            )
+                        }
 
-                                        </article>
+                        if (activeTab === 'saved') {
+                            if (savedLoading) {
+                                return (
+                                    <div className="submission-grid" aria-busy="true" aria-label="Loading saved posts">
+                                        {Array.from({ length: 6 }).map((_, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="profile-submission-tile saved-skeleton-tile skeleton-shimmer"
+                                            />
+                                        ))}
+                                    </div>
+                                )
+                            }
 
-                                    )
-                                }
-                            )}
+                            if (savedError) {
+                                return (
+                                    <div className="empty-submissions saved-state-card">
+                                        <p className="saved-error-text">{savedError}</p>
+                                        <button
+                                            type="button"
+                                            className="saved-retry-btn"
+                                            onClick={() => fetchSavedPosts(0, false)}
+                                        >
+                                            Retry
+                                        </button>
+                                    </div>
+                                )
+                            }
 
-                        </div>
+                            if (savedPosts.length === 0) {
+                                return (
+                                    <div className="empty-submissions saved-state-card">
+                                        <div className="saved-empty-icon">
+                                            <BookmarkIcon size={32} />
+                                        </div>
+                                        <h3>No saved posts yet</h3>
+                                        <p>
+                                            Tap the ••• menu on any post and choose Save to bookmark it here for later.
+                                        </p>
+                                    </div>
+                                )
+                            }
 
-                    )}
+                            return (
+                                <>
+                                    <div className="submission-grid">
+                                        {savedPosts.map(renderSubmissionTile)}
+                                    </div>
+
+                                    {savedHasMore && (
+                                        <div className="saved-load-more-wrap">
+                                            <button
+                                                type="button"
+                                                className="saved-load-more-btn"
+                                                onClick={() => fetchSavedPosts(savedPosts.length, true)}
+                                                disabled={savedLoadingMore}
+                                            >
+                                                {savedLoadingMore ? 'Loading...' : 'Load more saved posts'}
+                                            </button>
+                                        </div>
+                                    )}
+                                </>
+                            )
+                        }
+
+                        return submissions.length === 0 ? (
+                            <div className="empty-submissions">
+                                <p>You haven't submitted anything yet.</p>
+                            </div>
+                        ) : (
+                            <div className="submission-grid">
+                                {submissions.map(renderSubmissionTile)}
+                            </div>
+                        )
+                    })()}
 
                 </section>
 
@@ -1322,10 +1432,31 @@ function Profile() {
                         student_name: selectedSubmission.student_name || user?.name,
                         profile_picture: selectedSubmission.profile_picture || user?.profile_picture,
                     }}
-                    isOwner={true}
+                    isOwner={selectedSubmission.user_id === user?.id}
+                    isSaved={savedIds.has(selectedSubmission.id)}
+                    onSaveToggle={(id, saved) => {
+                        setSavedIds((prev) => {
+                            const next = new Set(prev)
+                            if (saved) next.add(id)
+                            else next.delete(id)
+                            return next
+                        })
+                        if (saved) {
+                            setSavedPosts((prev) =>
+                                prev.some((item) => item.id === id)
+                                    ? prev
+                                    : [{ ...selectedSubmission, is_saved: true }, ...prev]
+                            )
+                            setSavedTotalCount((prev) => prev + 1)
+                        } else {
+                            setSavedPosts((prev) => prev.filter((item) => item.id !== id))
+                            setSavedTotalCount((prev) => Math.max(0, prev - 1))
+                        }
+                    }}
                     onClose={closeSubmissionViewer}
                     onDelete={(id) => {
                         setSubmissions((prev) => prev.filter((s) => s.id !== id))
+                        setSavedPosts((prev) => prev.filter((s) => s.id !== id))
                         closeSubmissionViewer()
                     }}
                 />
