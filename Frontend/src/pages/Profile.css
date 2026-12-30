@@ -145,6 +145,129 @@
     font-size: 19px;
 }
 
+.profile-section-tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    border-bottom: 1px solid #e3e0db;
+    padding-bottom: 10px;
+}
+
+.profile-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #e3e0db;
+    background: #fff;
+    color: #5a554c;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.profile-tab-btn:hover {
+    background: #f6f2eb;
+    color: #25231f;
+}
+
+.profile-tab-btn.active {
+    background: #25231f;
+    border-color: #25231f;
+    color: #fff;
+}
+
+.profile-submission-dropdown .save-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.profile-submission-dropdown .save-option.is-saved {
+    color: #df7614;
+    font-weight: 600;
+}
+
+.saved-skeleton-tile {
+    border: 1px solid #ebe7e0;
+    background: #efece6;
+    cursor: default;
+    pointer-events: none;
+}
+
+.saved-state-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 42px 24px;
+}
+
+.saved-empty-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: #f7f3ec;
+    color: #df7614;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+}
+
+.saved-state-card h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #25231f;
+}
+
+.saved-state-card p {
+    margin: 0;
+    max-width: 340px;
+    line-height: 1.5;
+}
+
+.saved-error-text {
+    color: #b93829;
+    font-weight: 500;
+}
+
+.saved-retry-btn,
+.saved-load-more-btn {
+    margin-top: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: 1px solid #df7614;
+    background: #df7614;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.15s ease;
+}
+
+.saved-retry-btn:hover,
+.saved-load-more-btn:hover:not(:disabled) {
+    background: #c9660c;
+    transform: translateY(-1px);
+}
+
+.saved-load-more-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.saved-load-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+}
+
 .submission-list {
     display: flex;
     flex-direction: column;

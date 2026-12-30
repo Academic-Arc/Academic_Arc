@@ -13,6 +13,7 @@ from app.database import Base, engine, get_db, settings
 
 from app.models.user import User
 from app.models.like import PostLike
+from app.models.saved_post import SavedPost
 from app.models.comment import PostComment
 from app.models.report import Report
 from app.models.student import Student

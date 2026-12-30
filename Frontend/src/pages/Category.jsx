@@ -7,6 +7,7 @@ import CategorySidebar from '../components/CategorySidebar'
 import Navbar from '../components/Navbar'
 import { usePrompt } from '../context/PromptContext'
 import SubmissionModal from '../components/SubmissionModal'
+import BookmarkIcon from '../components/BookmarkIcon'
 import { useSEO, SITE_URL, buildBreadcrumbSchema } from '../utils/seo'
 
 
@@ -96,6 +97,8 @@ function Category() {
   }, [])
 
   const [ownSubmissionIds, setOwnSubmissionIds] = useState(new Set())
+  const [savedIds, setSavedIds] = useState(new Set())
+  const [justSavedId, setJustSavedId] = useState(null)
   const [openMenu, setOpenMenu] = useState(null)
 
   const [reportSubmission, setReportSubmission] = useState(null)
@@ -299,6 +302,26 @@ function Category() {
       .catch((error) => {
         console.error('Error fetching own submissions:', error)
       })
+
+    fetch(`${API_URL}/submissions/saved/ids`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Unable to fetch saved post IDs')
+        }
+        return response.json()
+      })
+      .then((data) => {
+        if (Array.isArray(data?.saved_ids)) {
+          setSavedIds(new Set(data.saved_ids))
+        }
+      })
+      .catch((error) => {
+        console.error('Error fetching saved post IDs:', error)
+      })
   }, [])
 
   // Close menu when clicking outside
@@ -494,6 +517,67 @@ function Category() {
     setOpenMenu((current) =>
       current === submissionId ? null : submissionId
     )
+  }
+
+  const handleToggleSave = async (submissionId) => {
+    const token = localStorage.getItem('access_token')
+    if (!token) {
+      showAlert('Please log in to save posts.', 'info')
+      return
+    }
+
+    const wasSaved = savedIds.has(submissionId)
+    const nextSaved = !wasSaved
+
+    setSavedIds((prev) => {
+      const next = new Set(prev)
+      if (nextSaved) {
+        next.add(submissionId)
+      } else {
+        next.delete(submissionId)
+      }
+      return next
+    })
+
+    if (nextSaved) {
+      setJustSavedId(submissionId)
+      setTimeout(() => {
+        setJustSavedId((current) => (current === submissionId ? null : current))
+      }, 380)
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/submissions/${submissionId}/save`,
+        {
+          method: nextSaved ? 'POST' : 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to update saved state')
+      }
+
+      showToast(
+        nextSaved ? 'Post saved successfully' : 'Post removed from saved',
+        nextSaved ? 'success' : 'info'
+      )
+    } catch (error) {
+      console.error('Error updating saved post:', error)
+      setSavedIds((prev) => {
+        const reverted = new Set(prev)
+        if (wasSaved) {
+          reverted.add(submissionId)
+        } else {
+          reverted.delete(submissionId)
+        }
+        return reverted
+      })
+      showToast('Could not update saved post. Please try again.', 'error')
+    }
   }
 
   const handleDelete = async (submissionId) => {
@@ -785,6 +869,18 @@ function Category() {
               </span>
             )}
 
+            {savedIds.has(submission.id) && (
+              <button
+                type="button"
+                className={`submission-saved-indicator ${justSavedId === submission.id ? 'is-popping' : ''}`}
+                onClick={() => handleToggleSave(submission.id)}
+                title="Saved — click to remove"
+                aria-label="Remove from Saved"
+              >
+                <BookmarkIcon filled size={15} />
+              </button>
+            )}
+
             <div
               className="submission-menu-wrapper"
               ref={openMenu === submission.id ? menuRef : null}
@@ -801,6 +897,22 @@ function Category() {
 
               {openMenu === submission.id && (
                 <div className="submission-menu-dropdown">
+                  <button
+                    type="button"
+                    className={`save-option ${savedIds.has(submission.id) ? 'is-saved' : ''}`}
+                    onClick={() => {
+                      setOpenMenu(null)
+                      handleToggleSave(submission.id)
+                    }}
+                  >
+                    <BookmarkIcon filled={savedIds.has(submission.id)} size={15} />
+                    <span>
+                      {savedIds.has(submission.id)
+                        ? 'Remove from Saved'
+                        : 'Save'}
+                    </span>
+                  </button>
+
                   {isOwner ? (
                     <>
                       <button
@@ -1394,6 +1506,15 @@ function Category() {
           submission={selectedSubmission}
           initialOpenPresets={isPresetOpen}
           isOwner={ownSubmissionIds.has(selectedSubmission.id)}
+          isSaved={savedIds.has(selectedSubmission.id)}
+          onSaveToggle={(id, saved) => {
+            setSavedIds((prev) => {
+              const next = new Set(prev)
+              if (saved) next.add(id)
+              else next.delete(id)
+              return next
+            })
+          }}
           onClose={closeSubmissionViewer}
           onLikeToggle={handleLikeToggle}
           onCommentCountUpdate={handleCommentCountUpdate}

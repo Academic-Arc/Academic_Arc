@@ -8,6 +8,7 @@ from playwright.async_api import async_playwright
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
@@ -21,6 +22,7 @@ from app.schemas.submission import SubmissionCreate, SubmissionUpdate
 
 from app.models.user import User
 from app.models.like import PostLike
+from app.models.saved_post import SavedPost
 from app.models.comment import PostComment
 from app.models.notification import Notification
 from app.models.student import Student
@@ -411,6 +413,193 @@ def get_submissions(
 
     return results
 
+
+@router.get("/saved/ids")
+def get_saved_submission_ids(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    rows = (
+        db.query(SavedPost.submission_id)
+        .filter(SavedPost.user_id == current_user.id)
+        .all()
+    )
+    return {
+        "saved_ids": [row[0] for row in rows]
+    }
+
+
+@router.get("/saved")
+def get_saved_submissions(
+    limit: int = 12,
+    offset: int = 0,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    limit = max(1, min(limit, 50))
+    offset = max(0, offset)
+
+    base_query = (
+        db.query(SavedPost, Submission, User, Student)
+        .join(Submission, Submission.id == SavedPost.submission_id)
+        .join(User, User.id == Submission.user_id)
+        .outerjoin(Student, Student.user_id == Submission.user_id)
+        .filter(SavedPost.user_id == current_user.id)
+    )
+
+    total_count = base_query.count()
+
+    rows = (
+        base_query
+        .order_by(SavedPost.created_at.desc(), SavedPost.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    submission_ids = [submission.id for _, submission, _, _ in rows]
+
+    like_counts = {}
+    comment_counts = {}
+    liked_ids = set()
+
+    if submission_ids:
+        like_counts = dict(
+            db.query(PostLike.submission_id, func.count(PostLike.id))
+            .filter(PostLike.submission_id.in_(submission_ids))
+            .group_by(PostLike.submission_id)
+            .all()
+        )
+        comment_counts = dict(
+            db.query(PostComment.submission_id, func.count(PostComment.id))
+            .filter(PostComment.submission_id.in_(submission_ids))
+            .group_by(PostComment.submission_id)
+            .all()
+        )
+        liked_rows = (
+            db.query(PostLike.submission_id)
+            .filter(
+                PostLike.submission_id.in_(submission_ids),
+                PostLike.user_id == current_user.id
+            )
+            .all()
+        )
+        liked_ids = {row[0] for row in liked_rows}
+
+    items = []
+    for saved_post, submission, user, student in rows:
+        items.append({
+            "id": submission.id,
+            "content_type": submission.content_type,
+            "user_id": submission.user_id,
+            "share_token": submission.share_token,
+            "student_name": user.name,
+            "student_class": (
+                submission.student_class
+                if submission.student_class
+                else (student.student_class if student else None)
+            ),
+            "school": student.school if student else None,
+            "profile_picture": user.profile_picture,
+            "heading": submission.heading,
+            "description": submission.description,
+            "written_content": submission.written_content,
+            "media_url": submission.media_url,
+            "media_type": submission.media_type,
+            "created_at": submission.created_at,
+            "saved_at": saved_post.created_at,
+            "like_count": like_counts.get(submission.id, 0),
+            "comment_count": comment_counts.get(submission.id, 0),
+            "liked_by_user": submission.id in liked_ids,
+            "is_saved": True,
+        })
+
+    return {
+        "items": items,
+        "total_count": total_count,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(items) < total_count,
+    }
+
+
+@router.post("/{submission_id}/save")
+def save_submission(
+    submission_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    submission = (
+        db.query(Submission)
+        .filter(Submission.id == submission_id)
+        .first()
+    )
+
+    if not submission:
+        raise HTTPException(
+            status_code=404,
+            detail="Submission not found"
+        )
+
+    existing_save = (
+        db.query(SavedPost)
+        .filter(
+            SavedPost.submission_id == submission_id,
+            SavedPost.user_id == current_user.id
+        )
+        .first()
+    )
+
+    if existing_save:
+        return {
+            "message": "Post saved successfully",
+            "submission_id": submission_id,
+            "saved": True,
+        }
+
+    new_save = SavedPost(
+        submission_id=submission_id,
+        user_id=current_user.id,
+    )
+
+    try:
+        db.add(new_save)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+
+    return {
+        "message": "Post saved successfully",
+        "submission_id": submission_id,
+        "saved": True,
+    }
+
+
+@router.delete("/{submission_id}/save")
+def unsave_submission(
+    submission_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    saved_entry = (
+        db.query(SavedPost)
+        .filter(
+            SavedPost.submission_id == submission_id,
+            SavedPost.user_id == current_user.id
+        )
+        .first()
+    )
+
+    if saved_entry:
+        db.delete(saved_entry)
+        db.commit()
+
+    return {
+        "message": "Post removed from saved",
+        "submission_id": submission_id,
+        "saved": False,
+    }
+
 @router.patch("/{submission_id}")
 def update_submission(
     submission_id: int,
@@ -675,6 +864,193 @@ def get_public_submissions(
         })
 
     return results
+
+
+@router.get("/saved/ids")
+def get_saved_submission_ids(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    rows = (
+        db.query(SavedPost.submission_id)
+        .filter(SavedPost.user_id == current_user.id)
+        .all()
+    )
+    return {
+        "saved_ids": [row[0] for row in rows]
+    }
+
+
+@router.get("/saved")
+def get_saved_submissions(
+    limit: int = 12,
+    offset: int = 0,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    limit = max(1, min(limit, 50))
+    offset = max(0, offset)
+
+    base_query = (
+        db.query(SavedPost, Submission, User, Student)
+        .join(Submission, Submission.id == SavedPost.submission_id)
+        .join(User, User.id == Submission.user_id)
+        .outerjoin(Student, Student.user_id == Submission.user_id)
+        .filter(SavedPost.user_id == current_user.id)
+    )
+
+    total_count = base_query.count()
+
+    rows = (
+        base_query
+        .order_by(SavedPost.created_at.desc(), SavedPost.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    submission_ids = [submission.id for _, submission, _, _ in rows]
+
+    like_counts = {}
+    comment_counts = {}
+    liked_ids = set()
+
+    if submission_ids:
+        like_counts = dict(
+            db.query(PostLike.submission_id, func.count(PostLike.id))
+            .filter(PostLike.submission_id.in_(submission_ids))
+            .group_by(PostLike.submission_id)
+            .all()
+        )
+        comment_counts = dict(
+            db.query(PostComment.submission_id, func.count(PostComment.id))
+            .filter(PostComment.submission_id.in_(submission_ids))
+            .group_by(PostComment.submission_id)
+            .all()
+        )
+        liked_rows = (
+            db.query(PostLike.submission_id)
+            .filter(
+                PostLike.submission_id.in_(submission_ids),
+                PostLike.user_id == current_user.id
+            )
+            .all()
+        )
+        liked_ids = {row[0] for row in liked_rows}
+
+    items = []
+    for saved_post, submission, user, student in rows:
+        items.append({
+            "id": submission.id,
+            "content_type": submission.content_type,
+            "user_id": submission.user_id,
+            "share_token": submission.share_token,
+            "student_name": user.name,
+            "student_class": (
+                submission.student_class
+                if submission.student_class
+                else (student.student_class if student else None)
+            ),
+            "school": student.school if student else None,
+            "profile_picture": user.profile_picture,
+            "heading": submission.heading,
+            "description": submission.description,
+            "written_content": submission.written_content,
+            "media_url": submission.media_url,
+            "media_type": submission.media_type,
+            "created_at": submission.created_at,
+            "saved_at": saved_post.created_at,
+            "like_count": like_counts.get(submission.id, 0),
+            "comment_count": comment_counts.get(submission.id, 0),
+            "liked_by_user": submission.id in liked_ids,
+            "is_saved": True,
+        })
+
+    return {
+        "items": items,
+        "total_count": total_count,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(items) < total_count,
+    }
+
+
+@router.post("/{submission_id}/save")
+def save_submission(
+    submission_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    submission = (
+        db.query(Submission)
+        .filter(Submission.id == submission_id)
+        .first()
+    )
+
+    if not submission:
+        raise HTTPException(
+            status_code=404,
+            detail="Submission not found"
+        )
+
+    existing_save = (
+        db.query(SavedPost)
+        .filter(
+            SavedPost.submission_id == submission_id,
+            SavedPost.user_id == current_user.id
+        )
+        .first()
+    )
+
+    if existing_save:
+        return {
+            "message": "Post saved successfully",
+            "submission_id": submission_id,
+            "saved": True,
+        }
+
+    new_save = SavedPost(
+        submission_id=submission_id,
+        user_id=current_user.id,
+    )
+
+    try:
+        db.add(new_save)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+
+    return {
+        "message": "Post saved successfully",
+        "submission_id": submission_id,
+        "saved": True,
+    }
+
+
+@router.delete("/{submission_id}/save")
+def unsave_submission(
+    submission_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    saved_entry = (
+        db.query(SavedPost)
+        .filter(
+            SavedPost.submission_id == submission_id,
+            SavedPost.user_id == current_user.id
+        )
+        .first()
+    )
+
+    if saved_entry:
+        db.delete(saved_entry)
+        db.commit()
+
+    return {
+        "message": "Post removed from saved",
+        "submission_id": submission_id,
+        "saved": False,
+    }
 
 @router.get("/shared/{share_token}")
 def get_shared_submission(

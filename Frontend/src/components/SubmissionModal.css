@@ -316,6 +316,11 @@
   background: #f4f1ec;
 }
 
+.submission-viewer-dropdown .save-option.is-saved {
+  color: #df7614;
+  font-weight: 600;
+}
+
 .submission-viewer-dropdown .share-option img,
 .submission-viewer-dropdown .delete-option img {
   width: 15px;
